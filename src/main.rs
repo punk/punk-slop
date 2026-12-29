@@ -1,4 +1,5 @@
 use std::ffi::OsString;
+use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -14,8 +15,7 @@ fn main() -> ExitCode {
         [a, c] if a == "anchor" && c == "check" => Path::new("baseline/anchor.zon"),
         [a, c, path] if a == "anchor" && c == "check" => Path::new(path),
         [flag] if flag == "-h" || flag == "--help" => {
-            println!("{USAGE}");
-            return ExitCode::SUCCESS;
+            return print(&format!("{USAGE}\n"), ExitCode::SUCCESS);
         }
         _ => {
             eprintln!("{USAGE}");
@@ -28,20 +28,30 @@ fn main() -> ExitCode {
         .and_then(|source| punk::anchor::check(&source));
     let path = path.display();
     match result {
-        Ok(open) if open.is_empty() => {
-            println!("{path}: complete");
-            ExitCode::SUCCESS
-        }
+        Ok(open) if open.is_empty() => print(&format!("{path}: complete\n"), ExitCode::SUCCESS),
         Ok(open) => {
-            println!("{path}: {} open", open.len());
+            let mut report = format!("{path}: {} open\n", open.len());
             for field in open {
-                println!("  {field}");
+                report.push_str(&format!("  {field}\n"));
             }
-            ExitCode::FAILURE
+            print(&report, ExitCode::FAILURE)
         }
         Err(e) => {
             eprintln!("{path}: {e}");
             ExitCode::from(2)
         }
+    }
+}
+
+/// Writes to stdout and returns `status`. `println!` would panic, and so exit
+/// with 101, if the reader is gone or the disk is full.
+fn print(text: &str, status: ExitCode) -> ExitCode {
+    match io::stdout().write_all(text.as_bytes()) {
+        // A reader such as `head` may stop early; the result still stands.
+        Err(e) if e.kind() != io::ErrorKind::BrokenPipe => {
+            eprintln!("stdout: {e}");
+            ExitCode::from(2)
+        }
+        _ => status,
     }
 }
