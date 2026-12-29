@@ -27,6 +27,18 @@ fn rejects_broken_anchors() {
 }
 
 #[test]
+fn blank_strings_are_open() {
+    for (from, to, field) in [
+        (".digest = null", ".digest = \"\"", "image.digest"),
+        (".host = \"laptop\"", ".host = \" \"", "verifier.host"),
+    ] {
+        let blank = ANCHOR.replacen(from, to, 1);
+        assert_ne!(blank, ANCHOR, "{from}");
+        assert!(check(&blank).unwrap().contains(&field), "{from} -> {to}");
+    }
+}
+
+#[test]
 fn parses_values() {
     let value = parse(r#".{ .@"a b" = 0x1_f, .c = .{ "x\n\u{e9}", -2 } } // end"#).unwrap();
     let tuple = Value::Tuple(vec![Value::String("x\né".into()), Value::Int(-2)]);

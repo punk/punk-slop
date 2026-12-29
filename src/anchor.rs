@@ -41,8 +41,9 @@ enum Kind {
     /// A verification step; `false` means it is still open.
     Check,
     Enum,
+    /// A blank string means it is still open.
     String,
-    /// `null` means it is still open.
+    /// `null` or a blank string means it is still open.
     OptString,
     Strings,
 }
@@ -74,10 +75,12 @@ pub fn check(source: &str) -> Result<Vec<&'static str>, String> {
         if !valid {
             return Err(format!("wrong type for `{path}`"));
         }
-        if matches!(
-            (kind, value),
-            (Kind::Check, Value::Bool(false)) | (Kind::OptString, Value::Null)
-        ) {
+        let unfilled = match (kind, value) {
+            (Kind::Check, Value::Bool(false)) | (Kind::OptString, Value::Null) => true,
+            (Kind::String | Kind::OptString, Value::String(s)) => s.trim().is_empty(),
+            _ => false,
+        };
+        if unfilled {
             open.push(path);
         }
     }
