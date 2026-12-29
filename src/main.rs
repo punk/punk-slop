@@ -18,7 +18,7 @@ fn main() -> ExitCode {
             return print(&format!("{USAGE}\n"), ExitCode::SUCCESS);
         }
         _ => {
-            eprintln!("{USAGE}");
+            complain(USAGE);
             return ExitCode::from(2);
         }
     };
@@ -37,7 +37,7 @@ fn main() -> ExitCode {
             print(&report, ExitCode::FAILURE)
         }
         Err(e) => {
-            eprintln!("{path}: {e}");
+            complain(&format!("{path}: {e}"));
             ExitCode::from(2)
         }
     }
@@ -49,9 +49,15 @@ fn print(text: &str, status: ExitCode) -> ExitCode {
     match io::stdout().write_all(text.as_bytes()) {
         // A reader such as `head` may stop early; the result still stands.
         Err(e) if e.kind() != io::ErrorKind::BrokenPipe => {
-            eprintln!("stdout: {e}");
+            complain(&format!("stdout: {e}"));
             ExitCode::from(2)
         }
         _ => status,
     }
+}
+
+/// Writes a line to stderr. `eprintln!` would panic, and so exit with 101.
+fn complain(text: &str) {
+    // There is nowhere left to report a failure; the exit status still stands.
+    let _ = writeln!(io::stderr(), "{text}");
 }
