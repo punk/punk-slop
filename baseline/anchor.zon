@@ -1,0 +1,51 @@
+.{
+    .schema = 1,
+    .role = .interim,
+    .verified_on = null,
+    .hardware = .{
+        .model = "10NNS0MQ00", // cat /sys/class/dmi/id/product_name
+        .firmware = "M16KT42A", // cat /sys/class/dmi/id/bios_version
+        .secure_boot = false, // mokutil --sb-state
+    },
+    .image = .{
+        .signature_verified = false,
+        .ref = null,
+        .digest = null,
+        .key = .{
+            .path = null,
+            .origin = null,
+            .sha256 = null,
+        },
+    },
+    .medium = .{
+        .file = null,
+        .source_url = null,
+        .sha256 = null,
+        .signature_verified = false,
+        .checksum_verified = false,
+    },
+    .verifier = .{
+        .host = "laptop",
+        .os = "openbsd",
+        .cosign_sha256 = null,
+        .cosign_version = null,
+        .cosign_origin = null,
+    },
+    .installed = .{
+        .booted_digest = null,
+        .checked_on = null,
+    },
+    .updates = .{
+        .automatic = false,
+        .accept_new_digest = .manual_verify,
+    },
+    .assumed = .{
+        "key source, verifier host and cosign binary are not compromised",
+        "hardware and firmware are not backdoored",
+        "upstream build pipeline and signing key are not compromised",
+    },
+    .not_covered = .{
+        "reproducibility of the upstream image", // too large to reproduce
+        "boot chain manipulation", // we would need verified and measured boot for that
+    },
+}
