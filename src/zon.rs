@@ -81,14 +81,28 @@ impl<'a> Parser<'a> {
         found
     }
 
+    /// Skips whitespace and `//` comments. Stops in front of a doc comment or
+    /// a comment with a control character, which the caller then rejects.
     fn skip_trivia(&mut self) {
         loop {
-            let trimmed = self.rest().trim_start();
+            let trimmed = self.rest().trim_start_matches([' ', '\t', '\r', '\n']);
             self.pos = self.source.len() - trimmed.len();
             if !trimmed.starts_with("//") {
                 return;
             }
-            self.pos += trimmed.find('\n').unwrap_or(trimmed.len());
+            let end = trimmed.find('\n').unwrap_or(trimmed.len());
+            let line = &trimmed[..end];
+            // The `\r` of a CRLF line ending is not part of the comment.
+            let line = match trimmed[end..].is_empty() {
+                true => line,
+                false => line.strip_suffix('\r').unwrap_or(line),
+            };
+            let doc =
+                line.starts_with("//!") || (line.starts_with("///") && !line.starts_with("////"));
+            if doc || line.contains(|c: char| c.is_ascii_control()) {
+                return;
+            }
+            self.pos += end;
         }
     }
 
@@ -116,6 +130,9 @@ impl<'a> Parser<'a> {
             Some('-') => {
                 self.pos += 1;
                 let n = self.int()?;
+                if n == 0 {
+                    return Err(self.error("unsupported number"));
+                }
                 Ok(Value::Int(-n))
             }
             Some(c) if c.is_ascii_digit() => Ok(Value::Int(self.int()?)),
@@ -131,7 +148,11 @@ impl<'a> Parser<'a> {
     /// The name after a `.`, either bare or written as `@"..."`.
     fn name(&mut self) -> Result<String, Error> {
         if self.eat('@') {
-            return self.string();
+            let name = self.string()?;
+            if name.is_empty() || name.contains('\0') {
+                return Err(self.error("expected a name"));
+            }
+            return Ok(name);
         }
         let word = self.word();
         if word.is_empty() || word.starts_with(|c: char| c.is_ascii_digit()) {
@@ -205,7 +226,8 @@ impl<'a> Parser<'a> {
             _ => (word, 10),
         };
         let misplaced = digits.starts_with('_') || digits.ends_with('_') || digits.contains("__");
-        if misplaced || self.peek() == Some('.') {
+        let leading_zero = radix == 10 && digits.len() > 1 && digits.starts_with('0');
+        if misplaced || leading_zero || self.peek() == Some('.') {
             return Err(self.error("unsupported number"));
         }
         i128::from_str_radix(&digits.replace('_', ""), radix)

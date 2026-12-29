@@ -49,6 +49,13 @@ fn parses_values() {
 }
 
 #[test]
+fn accepts_comments_and_whitespace() {
+    for source in ["//// rule\n1", "\t1\r\n", "1 // crlf\r\n", "1 // \u{e9}"] {
+        assert_eq!(parse(source), Ok(Value::Int(1)), "{source:?}");
+    }
+}
+
+#[test]
 fn rejects_bad_input() {
     let deep = ".{".repeat(100_000);
     for source in [
@@ -61,6 +68,16 @@ fn rejects_bad_input() {
         "1__0",
         "\"open",
         "1 2",
+        "007",
+        "-0",
+        ".@\"\"",
+        ".{ .@\"\\u{0}\" = 1 }",
+        "\u{a0}1",
+        "\u{c}1",
+        "/// doc\n1",
+        "//! doc\n1",
+        "1 // a\tb",
+        "1 // a\r",
         &deep,
     ] {
         assert!(parse(source).is_err(), "{source:.20}");
