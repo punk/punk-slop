@@ -56,6 +56,11 @@ fn accepts_comments_and_whitespace() {
 }
 
 #[test]
+fn accepts_quoted_keywords() {
+    assert_eq!(parse(".@\"test\""), Ok(Value::Enum("test".into())));
+}
+
+#[test]
 fn rejects_bad_input() {
     let deep = ".{".repeat(100_000);
     for source in [
@@ -70,6 +75,8 @@ fn rejects_bad_input() {
         "1 2",
         "007",
         "-0",
+        ".test",
+        ".{ .const = 1 }",
         ".@\"\"",
         ".{ .@\"\\u{0}\" = 1 }",
         "\u{a0}1",

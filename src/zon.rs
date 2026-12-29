@@ -9,6 +9,12 @@ use std::fmt;
 /// Nesting limit, so that hostile input cannot overflow the stack.
 const MAX_DEPTH: usize = 64;
 
+/// Zig's keywords, which are only names when written as `@"..."`.
+const KEYWORDS: &str = "addrspace align allowzero and anyframe anytype asm break callconv \
+    catch comptime const continue defer else enum errdefer error export extern fn for if inline \
+    linksection noalias noinline nosuspend opaque or orelse packed pub resume return struct \
+    suspend switch test threadlocal try union unreachable var volatile while";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Value {
     Null,
@@ -157,6 +163,9 @@ impl<'a> Parser<'a> {
         let word = self.word();
         if word.is_empty() || word.starts_with(|c: char| c.is_ascii_digit()) {
             return Err(self.error("expected a name"));
+        }
+        if KEYWORDS.split_ascii_whitespace().any(|k| k == word) {
+            return Err(self.error("keyword used as a name"));
         }
         Ok(word.to_owned())
     }
